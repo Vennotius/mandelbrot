@@ -1,13 +1,15 @@
 """Draws a map of the favourites: the full Mandelbrot set with a thumbnail of each favourite
 around it and a line to the point it is centred on. Shows where favourites crowd together and
-where there are gaps worth exploring.
+where there are gaps worth exploring. Also draws a sheet of all the favourites, with those not
+yet committed in a section of their own.
 
     python tools/favourites_map.py [repo]
 
 repo defaults to the repository this script is in. Needs Python with numpy and Pillow, and
 Chrome or Edge. Thumbnails are rendered by the app itself in headless Chrome and cached in
 tools/out/thumbs per favourite, so only new favourites are rendered (delete that folder to
-render them all again). The map is written to tools/out/favourites-map.png.
+render them all again). The map is written to tools/out/favourites-map.png and the sheet to
+tools/out/favourites-sheet.png.
 """
 import base64
 import hashlib
@@ -72,10 +74,32 @@ await fetch('/__save', {method: 'POST', body: JSON.stringify({done: true})})
 </script></body></html>""" % (T, T)
 
 
-def read_favorites():
-    src = open(os.path.join(REPO, 'favorites.js'), encoding='utf8').read()
+def parse_favorites(src):
     body = src[src.index('const FAVORITES = ['):src.index('\n]')]
     return re.findall(r'"([A-Za-z0-9+/=]+)"', body)
+
+
+def read_favorites():
+    return parse_favorites(open(os.path.join(REPO, 'favorites.js'), encoding='utf8').read())
+
+
+def committed_favorites():
+    """The favourites as last committed, or None when that can't be read from git."""
+    try:
+        src = subprocess.run(['git', 'show', 'HEAD:favorites.js'], cwd=REPO, capture_output=True,
+                             encoding='utf8', check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return parse_favorites(src)
+
+
+def decode(entry):
+    return json.loads(base64.b64decode(entry + '=' * (-len(entry) % 4)))
+
+
+def zoom_exp(params):
+    z = params['zoom']
+    return math.log10(int(z['bigInt'])) - z['scale'] * math.log10(2)
 
 
 def thumb_path(entry):
@@ -201,9 +225,8 @@ def font(size):
 
 
 def draw_map(entries):
-    params = [json.loads(base64.b64decode(e + '=' * (-len(e) % 4))) for e in entries]
+    params = [decode(e) for e in entries]
     fx = lambda x: int(x['bigInt']) / 2 ** x['scale']
-    zoom_exp = lambda z: math.log10(int(z['bigInt'])) - z['scale'] * math.log10(2)
 
     # a square frame of thumbnails, k per side, around the map
     S, GAP, LAB = 240, 16, 28
@@ -238,8 +261,34 @@ def draw_map(entries):
         x, y = slot_xy[s]
         dr.rectangle([x - 2, y - 2, x + S + 1, y + S + 1], fill=(90, 90, 100))
         img.paste(Image.open(thumb_path(entries[i])).convert('RGB').resize((S, S), Image.LANCZOS), (x, y))
-        dr.text((x + 2, y + S + 3), f"#{i}  1e{zoom_exp(params[i]['zoom']):.0f}", font=label, fill=(220, 220, 220))
+        dr.text((x + 2, y + S + 3), f"#{i}  1e{zoom_exp(params[i]):.0f}", font=label, fill=(220, 220, 220))
     out = os.path.join(OUT, 'favourites-map.png')
+    img.save(out)
+    print(f'Wrote {out}')
+
+
+def draw_sheet(entries, committed):
+    """All favourites in a grid, those not in `committed` in a section of their own."""
+    PAD, LAB, HEAD, COLS = 12, 26, 50, 6
+    new = [i for i, e in enumerate(entries) if committed is not None and e not in committed]
+    sections = [(t, idx) for t, idx in [('Favourites', [i for i in range(len(entries)) if i not in new]),
+                                         ('Not committed yet', new)] if idx]
+    rows = lambda idx: math.ceil(len(idx) / COLS)
+    img = Image.new('RGB', (COLS * (T + PAD) + PAD, sum(HEAD + rows(idx) * (T + LAB + PAD) for _, idx in sections)),
+                    (24, 24, 28))
+    dr = ImageDraw.Draw(img)
+    head, label = font(26), font(17)
+    y = 0
+    for title, idx in sections:
+        dr.text((PAD, y + 10), f'{title} ({len(idx)})', font=head, fill=(255, 255, 255))
+        for k, i in enumerate(idx):
+            x, ty = PAD + (k % COLS) * (T + PAD), y + HEAD + (k // COLS) * (T + LAB + PAD)
+            img.paste(Image.open(thumb_path(entries[i])).convert('RGB').resize((T, T)), (x, ty))
+            p = decode(entries[i])
+            dr.text((x + 2, ty + T + 2), f"#{i}  1e{zoom_exp(p):.0f}  it {p['max_iter']}  "
+                    f"{p['palette'].get('id', 'custom')}", font=label, fill=(220, 220, 220))
+        y += HEAD + rows(idx) * (T + LAB + PAD)
+    out = os.path.join(OUT, 'favourites-sheet.png')
     img.save(out)
     print(f'Wrote {out}')
 
@@ -248,3 +297,4 @@ if __name__ == '__main__':
     entries = read_favorites()
     render_thumbnails(entries)
     draw_map(entries)
+    draw_sheet(entries, committed_favorites())
