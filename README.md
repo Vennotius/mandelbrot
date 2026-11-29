@@ -13,6 +13,7 @@ This is a fork of [bertbaron/mandelbrot](https://github.com/bertbaron/mandelbrot
 - [Background](#background)
 - [Javascript implementation](#javascript-implementation)
 - [WebGPU implementation](#webgpu-implementation)
+- [Favourites map](#favourites-map)
 
 ## Background
 
@@ -61,3 +62,7 @@ The WebGPU implementation only uses the 'perturbation with extended float' algor
 The implementation uses float32 numbers, but with the extended exponent it is possible to zoom as deep as 1E1500 (still within seconds!), before artifacts become visible. Unfortunately WebGPU does not support float64 yet. To take it even further [Double-Double arithmetic](https://en.wikipedia.org/wiki/Quadruple-precision_floating-point_format) might be an option, but this is not implemented yet.
 
 The reference points are still calculated using BigInt in javascript. These will be moved to webworkers to run as much as possible in parallel with the WebGPU calculations and without blocking the main thread, but this is not implemented yet.
+
+## Favourites map
+
+`python tools/favourites_map.py` draws the full Mandelbrot set with a thumbnail of every favourite around it and a line to the point it is centred on, to show where favourites crowd together and where there are gaps. It needs Python with numpy and Pillow, and Chrome or Edge: the thumbnails are rendered by the app itself in headless Chrome. They are cached per favourite in `tools/out/thumbs`, so a later run only renders new favourites. The map is written to `tools/out/favourites-map.png`.
