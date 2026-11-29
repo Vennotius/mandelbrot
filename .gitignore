@@ -3,3 +3,4 @@
 *.wasm
 local
 node_modules
+tools/out
