@@ -705,6 +705,7 @@ let redrawTimeout = null;
 
 async function redraw(resetCaches, cooldown) {
     showZoomFactor()
+    favoritesLayer.draw()
     if (redrawTimeout) {
         clearTimeout(redrawTimeout)
         redrawTimeout = null
@@ -834,8 +835,10 @@ function updateMousePos(evt) {
         x = evt.touches[0].pageX - canvasElement.offsetLeft
         y = evt.touches[0].pageY - canvasElement.offsetTop
     } else {
-        x = evt.offsetX || (evt.pageX - canvasElement.offsetLeft)
-        y = evt.offsetY || (evt.pageY - canvasElement.offsetTop)
+        // relative to the canvas, also for events on the favourites layer over it
+        const rect = canvasElement.getBoundingClientRect()
+        x = evt.clientX - rect.left
+        y = evt.clientY - rect.top
     }
     [lastX, lastY] = toGraphicsCoordinates(x, y)
 }
@@ -1115,6 +1118,7 @@ function init() {
     for (let component of components) {
         component.init()
     }
+    favoritesLayer.init()
     showSettingsContainer()
     initListeners()
     redraw()
@@ -1179,6 +1183,162 @@ class SettingsComponent {
         if (event.key === 'f') {
             toggleFullScreen()
         }
+        if (event.key === 'g') {
+            showComponent(galleryComponent)
+        }
+        if (event.key === 'm') {
+            favoritesLayer.show(!favoritesLayer.toggle.checked)
+        }
+    }
+}
+
+// A grid of thumbnails of all favourites. The thumbnails are rendered by tools/gallery_thumbs.py;
+// gallery/index.json maps each favourite to its file. A favourite without a thumbnail gets a
+// placeholder.
+class GalleryComponent {
+    init() {
+        document.getElementById('gallery-button').addEventListener('click', () => showComponent(this))
+        document.getElementById('gallery-back').addEventListener('click', showSettingsContainer)
+    }
+
+    show() {
+        document.getElementById('gallery-container').hidden = false
+        if (!this.loaded) {
+            this.loaded = this.fill().catch(e => console.error('could not load the gallery', e))
+        }
+    }
+
+    hide() {
+        document.getElementById('gallery-container').hidden = true
+    }
+
+    async fill() {
+        const {FAVORITES} = await loadFavorites()
+        const thumbs = await fetch('gallery/index.json').then(r => r.json()).catch(() => ({}))
+        document.getElementById('gallery-count').innerText = `(${FAVORITES.length})`
+        const grid = document.getElementById('gallery-grid')
+        FAVORITES.forEach((favorite, i) => {
+            const tile = document.createElement('button')
+            tile.type = 'button'
+            tile.className = 'gallery-tile'
+            const zoom = JSON.parse(atob(favorite)).zoom
+            const digits = String(zoom.bigInt)
+            const exponent = Math.round(digits.length + Math.log10(Number('0.' + digits.slice(0, 15))) - zoom.scale * Math.log10(2))
+            const image = thumbs[favorite] ? `<img loading="lazy" alt="" src="gallery/${thumbs[favorite]}">` : '<span></span>'
+            tile.innerHTML = `${image}<span class="gallery-caption"><span>#${i}</span><span>1e${exponent}</span></span>`
+            tile.addEventListener('click', () => {
+                grid.querySelector('.active')?.classList.remove('active')
+                tile.classList.add('active')
+                initFromParams(favorite)
+                fractal.initPallete()
+                redraw()
+                // when the panel is below the canvas (narrow screens), bring the canvas into view
+                canvasElement.scrollIntoView({behavior: 'smooth', block: 'nearest'})
+            })
+            grid.appendChild(tile)
+        })
+    }
+
+    onKeydown(event) {
+        if (event.key === 'Escape') {
+            showSettingsContainer()
+        }
+    }
+}
+
+// Marks the favourites on the image: a dot while a favourite's frame would be too small to see,
+// a box with its frame (what you see when you open it on this screen) once it is big enough,
+// and nothing once you are zoomed in as far as the favourite or further.
+// Positions are fractions of the view, so they hold for any CSS size and Hi DPI setting.
+class FavoritesLayer {
+    constructor() {
+        this.element = document.getElementById('favorites-layer')
+        this.preview = document.getElementById('favorites-preview')
+        this.toggle = document.getElementById('show-favorites')
+        this.markers = null
+    }
+
+    init() {
+        this.toggle.addEventListener('change', () => this.show(this.toggle.checked))
+        // Let the mouse wheel zoom on a dot or label just like on the image
+        this.element.addEventListener('mousewheel', handleScroll, false)
+        this.element.addEventListener('DOMMouseScroll', handleScroll, false)
+    }
+
+    show(on) {
+        this.toggle.checked = on
+        this.element.hidden = !on
+        if (on && !this.loaded) {
+            this.loaded = this.load().catch(e => console.error('could not load the favourites', e))
+        }
+        this.draw()
+    }
+
+    async load() {
+        const {FAVORITES} = await loadFavorites()
+        const thumbs = await fetch('gallery/index.json').then(r => r.json()).catch(() => ({}))
+        this.markers = FAVORITES.map((favorite, i) => {
+            const p = JSON.parse(atob(favorite))
+            const element = document.createElement('div')
+            element.className = 'fav-marker'
+            element.innerHTML = `<span class="fav-label">#${i}</span>`
+            element.addEventListener('mouseenter', (event) => this.showPreview(event, thumbs[favorite]))
+            element.addEventListener('mouseleave', () => this.preview.hidden = true)
+            element.addEventListener('click', () => {
+                initFromParams(favorite)
+                fractal.initPallete()
+                redraw()
+            })
+            this.element.appendChild(element)
+            return {element, center: p.center.map(fxp.fromJSON), zoom: fxp.fromJSON(p.zoom)}
+        })
+        this.draw()
+    }
+
+    draw() {
+        if (this.element.hidden || !this.markers) return
+        this.preview.hidden = true
+        const [re, im] = fractal.center
+        const zoom = fractal.zoom
+        const aspect = fractal.width / fractal.height
+        for (const marker of this.markers) {
+            // Work at one scale that loses no bits of either side; convert to a number only once
+            // the values are relative to the view.
+            const s = Math.max(re.scale, im.scale, zoom.scale, marker.center[0].scale, marker.center[1].scale, marker.zoom.scale)
+            const viewZoom = zoom.withScale(s)
+            // the favourite's frame as a fraction of the view (in width and in height)
+            const size = viewZoom.divide(marker.zoom.withScale(s)).toNumber()
+            // the favourite's centre as fractions of the view, from its top-left corner
+            const x = 0.5 + marker.center[0].withScale(s).subtract(re.withScale(s)).multiply(viewZoom).toNumber() / 4
+            const y = 0.5 + marker.center[1].withScale(s).subtract(im.withScale(s)).multiply(viewZoom).toNumber() / 4 * aspect
+            // Opening a favourite can round its zoom down a little, hence the margin below 1
+            const visible = size < 1 - 1e-6 && Math.abs(x - 0.5) < (1 + size) / 2 && Math.abs(y - 0.5) < (1 + size) / 2
+            const style = marker.element.style
+            style.display = visible ? '' : 'none'
+            if (!visible) continue
+            const isDot = size * this.element.offsetWidth < 20
+            marker.element.classList.toggle('dot', isDot)
+            marker.element.classList.toggle('box', !isDot)
+            style.left = `${x * 100}%`
+            style.top = `${y * 100}%`
+            style.width = isDot ? '' : `${size * 100}%`
+            style.height = isDot ? '' : `${size * 100}%`
+        }
+    }
+
+    // Shows the thumbnail next to the hovered dot or label, inside the layer
+    showPreview(event, thumb) {
+        if (!thumb) return
+        const layer = this.element.getBoundingClientRect()
+        const target = (event.target.classList.contains('dot') ? event.target : event.target.querySelector('.fav-label')).getBoundingClientRect()
+        const size = 160
+        let left = target.right - layer.left + 8
+        if (left + size > layer.width) left = target.left - layer.left - 8 - size
+        const top = Math.min(Math.max(target.top - layer.top, 0), layer.height - size)
+        this.preview.src = `gallery/${thumb}`
+        this.preview.style.left = `${Math.max(left, 0)}px`
+        this.preview.style.top = `${top}px`
+        this.preview.hidden = false
     }
 }
 
@@ -1477,7 +1637,9 @@ class CustomPaletteComponent {
 let activeComponent = null;
 const settingsComponent = new SettingsComponent();
 const customPaletteComponent = new CustomPaletteComponent();
-const components = [settingsComponent, customPaletteComponent];
+const galleryComponent = new GalleryComponent();
+const components = [settingsComponent, customPaletteComponent, galleryComponent];
+const favoritesLayer = new FavoritesLayer();
 
 function showSettingsContainer() {
     showComponent(settingsComponent)

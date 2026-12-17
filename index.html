@@ -17,6 +17,9 @@
     <div id="descripion" hidden>Mobile-friendely online Mandelbrot viewer with full-screen mode, pretty deep zoom and permalinks to bookmark or share.</div>
     <div id="mandelbrot">
         <canvas id="mandelbrot-canvas"></canvas>
+        <div id="favorites-layer" hidden>
+            <img id="favorites-preview" alt="" hidden>
+        </div>
         <canvas id="progress-canvas" width="20" height="20"></canvas>
         <button id="menu-toggle"></button>
         <textarea id="debug" readonly hidden></textarea>
@@ -46,6 +49,10 @@
                 <div class="col col-sm-6 form-check form-switch" data-bs-toggle="tooltip" data-bs-placement="left" title="Use WebGPU, experimental">
                     <input id="gpu" class="form-check-input"  type="checkbox" role="switch"/>
                     <label for="gpu" class="form-check-labels">GPU (exp.)</label>
+                </div>
+                <div class="col col-sm-6 form-check form-switch" data-bs-toggle="tooltip" data-bs-placement="left" title="Mark the favourites on the image (m)">
+                    <input id="show-favorites" class="form-check-input" type="checkbox" role="switch"/>
+                    <label for="show-favorites" class="form-check-label">Show favourites</label>
                 </div>
             </div>
             <div class="mb-2 g-1 row">
@@ -78,7 +85,12 @@
                 </div>
             </div>
             <div class="mb-2 g-1 row">
-                <div class="col col-sm-6"></div>
+                <div class="col col-sm-6">
+                    <button id="gallery-button" class="btn btn-success form-control form-control-sm" type="button"
+                            title="g">
+                        Gallery
+                    </button>
+                </div>
                 <div class="col col-sm-6">
                     <button id="copy-favorite-button" class="btn btn-success form-control form-control-sm" type="button"
                             title="Copy this view as a line to paste into favorites.js">
@@ -142,6 +154,17 @@
                     </a>
                 </footer>
             </div>
+        </div>
+        <div id="gallery-container" hidden class="container container-sm">
+            <div class="mb-2 mt-3 g-1 row align-items-center">
+                <div class="col">
+                    <h6 class="m-0">Favourites <span id="gallery-count" class="text-body-secondary"></span></h6>
+                </div>
+                <div class="col-auto">
+                    <button id="gallery-back" class="btn btn-secondary btn-sm" type="button" title="Escape">Back</button>
+                </div>
+            </div>
+            <div id="gallery-grid"></div>
         </div>
         <div id="custom-palette-container" hidden class="container container-sm">
             <div class="mb-2 mt-3 row">

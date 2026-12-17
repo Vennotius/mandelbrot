@@ -52,6 +52,61 @@ body {
     background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12l-4.89 4.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 .01-1.4z"/></svg>');
 }
 
+/* Favourites drawn over the canvas. Only the dots and the box labels take the mouse,
+   so dragging and zooming on the image keep working. */
+#favorites-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.fav-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+}
+
+.fav-marker.dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #198754;
+    background-color: rgba(255, 255, 255, 0.85);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.fav-marker.box {
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.fav-label {
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    padding: 0 4px;
+    font: 11px var(--sans-font-family);
+    color: white;
+    background-color: rgba(25, 135, 84, 0.9);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.fav-marker.dot .fav-label {
+    display: none;
+}
+
+#favorites-preview {
+    position: absolute;
+    width: 160px;
+    height: 160px;
+    border-radius: 6px;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+    z-index: 1;
+}
+
 #palette-canvas {
     position: absolute;
     bottom: 0;
@@ -193,6 +248,54 @@ footer {
   align-items: center;
 }
 
+/* Gallery of favourites, scrolls within the height of the canvas */
+#gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-height: 540px;
+    overflow-y: auto;
+    padding: 3px 6px 3px 3px;
+}
+
+#settings.fullscreen #gallery-grid {
+    max-height: calc(100vh - 120px);
+}
+
+.gallery-tile {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--bs-secondary-color);
+    text-align: left;
+}
+
+.gallery-tile > img, .gallery-tile > span:first-child {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    background-color: var(--bs-secondary-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.12s;
+}
+
+.gallery-tile:hover > img, .gallery-tile:hover > span:first-child {
+    transform: scale(1.03);
+}
+
+.gallery-tile.active > img, .gallery-tile.active > span:first-child {
+    outline: 3px solid var(--bs-success);
+    outline-offset: 2px;
+}
+
+.gallery-caption {
+    display: flex;
+    justify-content: space-between;
+    font-size: 75%;
+    margin-top: 3px;
+}
+
 @media all and (max-width: 1200px) {
     :root {
         font-size: 5vw;
@@ -210,6 +313,11 @@ footer {
     #mandelbrot {
         width: min(800px, 100vw);
         height: min(600px, 75svw);
+    }
+
+    /* the panel is below the canvas here, so let the page scroll instead of the grid */
+    #gallery-grid {
+        max-height: none;
     }
 }
 
