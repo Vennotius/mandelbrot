@@ -78,7 +78,12 @@
                 </div>
             </div>
             <div class="mb-2 g-1 row">
-                <div class="col col-sm-6"></div>
+                <div class="col col-sm-6">
+                    <button id="gallery-button" class="btn btn-success form-control form-control-sm" type="button"
+                            title="g">
+                        Gallery
+                    </button>
+                </div>
                 <div class="col col-sm-6">
                     <button id="copy-favorite-button" class="btn btn-success form-control form-control-sm" type="button"
                             title="Copy this view as a line to paste into favorites.js">
@@ -142,6 +147,17 @@
                     </a>
                 </footer>
             </div>
+        </div>
+        <div id="gallery-container" hidden class="container container-sm">
+            <div class="mb-2 mt-3 g-1 row align-items-center">
+                <div class="col">
+                    <h6 class="m-0">Favourites <span id="gallery-count" class="text-body-secondary"></span></h6>
+                </div>
+                <div class="col-auto">
+                    <button id="gallery-back" class="btn btn-secondary btn-sm" type="button" title="Escape">Back</button>
+                </div>
+            </div>
+            <div id="gallery-grid"></div>
         </div>
         <div id="custom-palette-container" hidden class="container container-sm">
             <div class="mb-2 mt-3 row">

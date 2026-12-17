@@ -1179,6 +1179,63 @@ class SettingsComponent {
         if (event.key === 'f') {
             toggleFullScreen()
         }
+        if (event.key === 'g') {
+            showComponent(galleryComponent)
+        }
+    }
+}
+
+// A grid of thumbnails of all favourites. The thumbnails are rendered by tools/gallery_thumbs.py;
+// gallery/index.json maps each favourite to its file. A favourite without a thumbnail gets a
+// placeholder.
+class GalleryComponent {
+    init() {
+        document.getElementById('gallery-button').addEventListener('click', () => showComponent(this))
+        document.getElementById('gallery-back').addEventListener('click', showSettingsContainer)
+    }
+
+    show() {
+        document.getElementById('gallery-container').hidden = false
+        if (!this.loaded) {
+            this.loaded = this.fill().catch(e => console.error('could not load the gallery', e))
+        }
+    }
+
+    hide() {
+        document.getElementById('gallery-container').hidden = true
+    }
+
+    async fill() {
+        const {FAVORITES} = await loadFavorites()
+        const thumbs = await fetch('gallery/index.json').then(r => r.json()).catch(() => ({}))
+        document.getElementById('gallery-count').innerText = `(${FAVORITES.length})`
+        const grid = document.getElementById('gallery-grid')
+        FAVORITES.forEach((favorite, i) => {
+            const tile = document.createElement('button')
+            tile.type = 'button'
+            tile.className = 'gallery-tile'
+            const zoom = JSON.parse(atob(favorite)).zoom
+            const digits = String(zoom.bigInt)
+            const exponent = Math.round(digits.length + Math.log10(Number('0.' + digits.slice(0, 15))) - zoom.scale * Math.log10(2))
+            const image = thumbs[favorite] ? `<img loading="lazy" alt="" src="gallery/${thumbs[favorite]}">` : '<span></span>'
+            tile.innerHTML = `${image}<span class="gallery-caption"><span>#${i}</span><span>1e${exponent}</span></span>`
+            tile.addEventListener('click', () => {
+                grid.querySelector('.active')?.classList.remove('active')
+                tile.classList.add('active')
+                initFromParams(favorite)
+                fractal.initPallete()
+                redraw()
+                // when the panel is below the canvas (narrow screens), bring the canvas into view
+                canvasElement.scrollIntoView({behavior: 'smooth', block: 'nearest'})
+            })
+            grid.appendChild(tile)
+        })
+    }
+
+    onKeydown(event) {
+        if (event.key === 'Escape') {
+            showSettingsContainer()
+        }
     }
 }
 
@@ -1477,7 +1534,8 @@ class CustomPaletteComponent {
 let activeComponent = null;
 const settingsComponent = new SettingsComponent();
 const customPaletteComponent = new CustomPaletteComponent();
-const components = [settingsComponent, customPaletteComponent];
+const galleryComponent = new GalleryComponent();
+const components = [settingsComponent, customPaletteComponent, galleryComponent];
 
 function showSettingsContainer() {
     showComponent(settingsComponent)

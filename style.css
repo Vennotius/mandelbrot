@@ -193,6 +193,54 @@ footer {
   align-items: center;
 }
 
+/* Gallery of favourites, scrolls within the height of the canvas */
+#gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-height: 540px;
+    overflow-y: auto;
+    padding: 3px 6px 3px 3px;
+}
+
+#settings.fullscreen #gallery-grid {
+    max-height: calc(100vh - 120px);
+}
+
+.gallery-tile {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--bs-secondary-color);
+    text-align: left;
+}
+
+.gallery-tile > img, .gallery-tile > span:first-child {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    background-color: var(--bs-secondary-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.12s;
+}
+
+.gallery-tile:hover > img, .gallery-tile:hover > span:first-child {
+    transform: scale(1.03);
+}
+
+.gallery-tile.active > img, .gallery-tile.active > span:first-child {
+    outline: 3px solid var(--bs-success);
+    outline-offset: 2px;
+}
+
+.gallery-caption {
+    display: flex;
+    justify-content: space-between;
+    font-size: 75%;
+    margin-top: 3px;
+}
+
 @media all and (max-width: 1200px) {
     :root {
         font-size: 5vw;
@@ -210,6 +258,11 @@ footer {
     #mandelbrot {
         width: min(800px, 100vw);
         height: min(600px, 75svw);
+    }
+
+    /* the panel is below the canvas here, so let the page scroll instead of the grid */
+    #gallery-grid {
+        max-height: none;
     }
 }
 
