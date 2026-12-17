@@ -46,7 +46,7 @@ BROWSERS = [
 HARNESS = """<!doctype html><html><body style="margin:0">
 <iframe id="f" width="760" height="760" style="border:0"></iframe>
 <script type="module">
-const todo = await (await fetch('/__todo')).json()
+const {size, type, todo} = await (await fetch('/__todo')).json()
 const f = document.getElementById('f')
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 for (const {key, entry} of todo) {
@@ -55,23 +55,26 @@ for (const {key, entry} of todo) {
   await new Promise(r => f.onload = r)
   const doc = f.contentDocument
   const st = doc.createElement('style')
-  st.textContent = '#mandelbrot{width:%dpx!important;height:%dpx!important}'
+  st.textContent = `#mandelbrot{width:${size}px!important;height:${size}px!important}`
+  // clear the render time in the same task as the resize: the app only reacts to the resize later,
+  // so a render time shown after this belongs to a render started at the new size
   doc.head.appendChild(st)
-  await sleep(300)
   doc.getElementById('renderTimeValue').innerText = ''
-  // finished when the render time is shown and the progress indicator is hidden, for 1s
+  const canvas = doc.getElementById('mandelbrot-canvas')
+  // finished when the canvas has the new size, the render time is shown and the progress
+  // indicator is hidden, for 1s
   let stable = 0
-  while (stable < 4 && performance.now() - t0 < 180000) {
+  while (stable < 4 && performance.now() - t0 < 900000) {
     await sleep(250)
-    const done = doc.getElementById('renderTimeValue').innerText &&
+    const done = canvas.width === size && doc.getElementById('renderTimeValue').innerText &&
                  doc.getElementById('progress-canvas').style.display === 'none'
     stable = done ? stable + 1 : 0
   }
-  const data = doc.getElementById('mandelbrot-canvas').toDataURL('image/png')
+  const data = canvas.toDataURL(type, 0.85)
   await fetch('/__save', {method: 'POST', body: JSON.stringify({key, data})})
 }
 await fetch('/__save', {method: 'POST', body: JSON.stringify({done: true})})
-</script></body></html>""" % (T, T)
+</script></body></html>"""
 
 
 def parse_favorites(src):
@@ -102,18 +105,24 @@ def zoom_exp(params):
     return math.log10(int(z['bigInt'])) - z['scale'] * math.log10(2)
 
 
+def thumb_key(entry):
+    return hashlib.sha1(entry.encode()).hexdigest()[:16]
+
+
 def thumb_path(entry):
-    return os.path.join(THUMBS, hashlib.sha1(entry.encode()).hexdigest()[:16] + '.png')
+    return os.path.join(THUMBS, thumb_key(entry) + '.png')
 
 
-def render_thumbnails(entries):
-    todo = [{'key': os.path.basename(thumb_path(e)), 'entry': e} for e in dict.fromkeys(entries)
-            if not os.path.exists(thumb_path(e))]
+def render_thumbnails(files, folder, size, mime='image/png'):
+    """Renders each favourite in `files` (file name -> favourite) into `folder` as a size x size
+    image of type `mime`. Files that already exist are skipped."""
+    todo = [{'key': name, 'entry': e} for name, e in files.items() if not os.path.exists(os.path.join(folder, name))]
     if not todo:
         return
     browser = next((b for b in BROWSERS if os.path.exists(b)), None) or sys.exit('Chrome or Edge not found')
-    os.makedirs(THUMBS, exist_ok=True)
+    os.makedirs(folder, exist_ok=True)
     finished = threading.Event()
+    rendered = []
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
@@ -139,7 +148,7 @@ def render_thumbnails(entries):
             if self.path == '/__harness':
                 return self.reply(HARNESS.encode(), 'text/html')
             if self.path == '/__todo':
-                return self.reply(json.dumps(todo).encode(), 'application/json')
+                return self.reply(json.dumps({'size': size, 'type': mime, 'todo': todo}).encode(), 'application/json')
             super().do_GET()
 
         def do_POST(self):
@@ -147,9 +156,10 @@ def render_thumbnails(entries):
             if msg.get('done'):
                 finished.set()
             else:
-                with open(os.path.join(THUMBS, msg['key']), 'wb') as fh:
+                with open(os.path.join(folder, msg['key']), 'wb') as fh:
                     fh.write(base64.b64decode(msg['data'].split(',')[1]))
-                print(f"  rendered {len(os.listdir(THUMBS))} thumbnails", end='\r', flush=True)
+                rendered.append(msg['key'])
+                print(f"  rendered {len(rendered)} of {len(todo)}", end='\r', flush=True)
             self.reply(b'', 'text/plain')
 
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
@@ -161,7 +171,7 @@ def render_thumbnails(entries):
                                '--window-size=800,800', f'http://127.0.0.1:{server.server_address[1]}/__harness'],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        if not finished.wait(timeout=240 * len(todo)):
+        if not finished.wait(timeout=960 * len(todo)):
             sys.exit('Timed out rendering thumbnails')
     finally:
         chrome.terminate()
@@ -295,6 +305,6 @@ def draw_sheet(entries, committed):
 
 if __name__ == '__main__':
     entries = read_favorites()
-    render_thumbnails(entries)
+    render_thumbnails({os.path.basename(thumb_path(e)): e for e in entries}, THUMBS, T)
     draw_map(entries)
     draw_sheet(entries, committed_favorites())

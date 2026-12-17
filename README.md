@@ -14,6 +14,7 @@ This is a fork of [bertbaron/mandelbrot](https://github.com/bertbaron/mandelbrot
 - [Javascript implementation](#javascript-implementation)
 - [WebGPU implementation](#webgpu-implementation)
 - [Favourites map](#favourites-map)
+- [Gallery thumbnails](#gallery-thumbnails)
 
 ## Background
 
@@ -66,3 +67,7 @@ The reference points are still calculated using BigInt in javascript. These will
 ## Favourites map
 
 `python tools/favourites_map.py` draws the full Mandelbrot set with a thumbnail of every favourite around it and a line to the point it is centred on, to show where favourites crowd together and where there are gaps. It needs Python with numpy and Pillow, and Chrome or Edge: the thumbnails are rendered by the app itself in headless Chrome. They are cached per favourite in `tools/out/thumbs`, so a later run only renders new favourites. The map is written to `tools/out/favourites-map.png`, and a sheet of all favourites, with those not yet committed in a section of their own, to `tools/out/favourites-sheet.png`.
+
+## Gallery thumbnails
+
+After adding or removing favourites, run `python tools/gallery_thumbs.py` and commit the `gallery` folder together with `favorites.js`. It renders a 480px WebP thumbnail for each new favourite (in headless Chrome, like the favourites map), deletes the thumbnails of removed favourites and writes `gallery/index.json`, which maps each favourite to its thumbnail. Thumbnails are named by a hash of the favourite and only rendered when missing, so after a change to the renderer or a palette, delete the `gallery` folder to render them all again.

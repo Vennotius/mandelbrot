@@ -5,3 +5,4 @@ local
 node_modules
 tools/out
 .vs/
+__pycache__
