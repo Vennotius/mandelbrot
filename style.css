@@ -52,6 +52,61 @@ body {
     background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 0 0 5.7 7.11L10.59 12l-4.89 4.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 .01-1.4z"/></svg>');
 }
 
+/* Favourites drawn over the canvas. Only the dots and the box labels take the mouse,
+   so dragging and zooming on the image keep working. */
+#favorites-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.fav-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+}
+
+.fav-marker.dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #198754;
+    background-color: rgba(255, 255, 255, 0.85);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.fav-marker.box {
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.fav-label {
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    padding: 0 4px;
+    font: 11px var(--sans-font-family);
+    color: white;
+    background-color: rgba(25, 135, 84, 0.9);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.fav-marker.dot .fav-label {
+    display: none;
+}
+
+#favorites-preview {
+    position: absolute;
+    width: 160px;
+    height: 160px;
+    border-radius: 6px;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+    z-index: 1;
+}
+
 #palette-canvas {
     position: absolute;
     bottom: 0;

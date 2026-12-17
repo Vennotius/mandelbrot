@@ -17,6 +17,9 @@
     <div id="descripion" hidden>Mobile-friendely online Mandelbrot viewer with full-screen mode, pretty deep zoom and permalinks to bookmark or share.</div>
     <div id="mandelbrot">
         <canvas id="mandelbrot-canvas"></canvas>
+        <div id="favorites-layer" hidden>
+            <img id="favorites-preview" alt="" hidden>
+        </div>
         <canvas id="progress-canvas" width="20" height="20"></canvas>
         <button id="menu-toggle"></button>
         <textarea id="debug" readonly hidden></textarea>
@@ -46,6 +49,10 @@
                 <div class="col col-sm-6 form-check form-switch" data-bs-toggle="tooltip" data-bs-placement="left" title="Use WebGPU, experimental">
                     <input id="gpu" class="form-check-input"  type="checkbox" role="switch"/>
                     <label for="gpu" class="form-check-labels">GPU (exp.)</label>
+                </div>
+                <div class="col col-sm-6 form-check form-switch" data-bs-toggle="tooltip" data-bs-placement="left" title="Mark the favourites on the image (m)">
+                    <input id="show-favorites" class="form-check-input" type="checkbox" role="switch"/>
+                    <label for="show-favorites" class="form-check-label">Show favourites</label>
                 </div>
             </div>
             <div class="mb-2 g-1 row">
